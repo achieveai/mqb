@@ -1,8 +1,19 @@
 #[cfg(test)]
 mod filter_tests;
 
+// #[cfg(test)]
+// mod invalid_kp;
+
 #[cfg(test)]
 mod update_tests;
+
+#[test]
+fn compile_fail_tests() {
+    let t = trybuild::TestCases::new();
+    t.compile_fail("src/compile_fail_tests/*.rs");
+}
+
+mod objects;
 
 pub mod object_id_as_hex_string {
     use bson::oid::ObjectId;

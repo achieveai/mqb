@@ -57,7 +57,7 @@ pub fn get_field_infos(input: &DeriveInput) -> syn::Result<Vec<FieldInfo>> {
         _ => {
             return Err(syn::Error::new(
                 input.span(),
-                "Expected a named struct at this point.",
+                "Expected a struct with named fields at this point.",
             ))
         }
     };
@@ -164,12 +164,21 @@ fn process_field(
         }
     };
 
+    let skip = {
+        let mut skip = false;
+        for attr in &serde_attributes {
+            skip |= matches!(attr, AttributePayload::Flag(flag) if flag == "skip" || flag == "skip_serializing");
+        }
+
+        skip
+    };
+
     Ok(FieldInfo::new(
         field_ident,
         field_ty.clone(),
         underlying_field_name,
         underlying_ty,
-        false,
+        skip,
         associated_serializer,
     ))
 }

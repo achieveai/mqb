@@ -1,0 +1,23 @@
+error[E0271]: type mismatch resolving `<TerminalKeyPathNode<PersonKeyPathRootNode, DateTime<Utc>, UnknownUnderlyingType> as KeyPathNonInitialNodeLike>::UnderlyingType == DateTime`
+  --> src/compile_fail_tests/invalid_underlying_type.rs:17:23
+   |
+17 |         .current_date(Person::kp().created())
+   |          ------------ ^^^^^^^^^^^^^^^^^^^^^^ expected `DateTime`, found `UnknownUnderlyingType`
+   |          |
+   |          required by a bound introduced by this call
+   |
+note: the method call chain might not have had the expected associated types
+  --> src/compile_fail_tests/invalid_underlying_type.rs:17:36
+   |
+17 |         .current_date(Person::kp().created())
+   |                       ------------ ^^^^^^^^^ `KeyPathNonInitialNodeLike::UnderlyingType` is `UnknownUnderlyingType` here
+   |                       |
+   |                       this expression has type `PersonKeyPathRootNode`
+note: required by a bound in `UpdateBuilder::<T>::current_date`
+  --> $WORKSPACE/mqb-core/src/update.rs
+   |
+   |     pub fn current_date<KP>(mut self, kp: KP) -> Self
+   |            ------------ required by a bound in this associated function
+...
+   |             UnderlyingType = bson::DateTime,
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `UpdateBuilder::<T>::current_date`
