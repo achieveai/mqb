@@ -1,161 +1,146 @@
 use convert_case::{Case, Casing};
-use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{punctuated::Punctuated, spanned::Spanned, token::Comma};
+use syn::{
+    punctuated::Punctuated, spanned::Spanned, token::Comma, Attribute, Data,
+    DataStruct, DeriveInput, Expr, Fields, Lit, Meta,
+};
 
-pub enum SerdeFieldRenameStrategy {
-    CamelCase,
-    FieldSpecific,
-    PascalCase,
-    ScreamingSnakeCase,
-}
+use crate::field_info::FieldInfo;
 
-pub fn get_ser_field_names(
-    fields: &Punctuated<syn::Field, Comma>,
-    rename_strategy: SerdeFieldRenameStrategy,
-) -> Vec<syn::Ident> {
-    fields
-        .iter()
-        .map(|field| {
-            let ident = field.ident.clone().unwrap();
+pub fn get_field_infos(input: &DeriveInput) -> syn::Result<Vec<FieldInfo>> {
+    let rename_covention = {
+        let mut rv = Ok(SerdeFieldRenameCaseConvention::FieldSpecific);
 
-            let mut final_field_ident = syn::Ident::new(
-                match rename_strategy {
-                    SerdeFieldRenameStrategy::PascalCase => {
-                        ident.to_string().to_case(Case::Pascal)
-                    }
-                    SerdeFieldRenameStrategy::ScreamingSnakeCase => {
-                        ident.to_string().to_case(Case::ScreamingSnake)
-                    }
-                    SerdeFieldRenameStrategy::CamelCase => {
-                        ident.to_string().to_case(Case::Camel)
-                    }
-                    SerdeFieldRenameStrategy::FieldSpecific => {
-                        ident.to_string()
-                    }
-                }
-                .as_str(),
-                ident.span(),
-            );
-
-            for attr in &field.attrs {
-                if attr.path().is_ident("serde")
-                    && attr.path().segments.len() == 1
-                {
-                    _ = attr.parse_nested_meta(|meta| {
-                        if meta.path.is_ident("rename") {
-                            let v = meta.value()?;
-                            let t: syn::LitStr = v.parse()?;
-                            final_field_ident = syn::Ident::new(
-                                t.value().as_str(),
-                                ident.clone().span(),
-                            );
-                        }
-
-                        Ok(())
-                    });
-                }
+        for attr in &input.attrs {
+            if !attr.path().is_ident("serde") || attr.path().segments.len() != 1
+            {
+                continue;
             }
 
-            final_field_ident
-        })
-        .collect()
-}
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("rename_all") {
+                    let v = meta.value()?;
+                    let t: syn::LitStr = v.parse()?;
+                    rv = match t.value().as_str() {
+                        "PascalCase" => {
+                            Ok(SerdeFieldRenameCaseConvention::PascalCase)
+                        }
+                        "SCREAMING_SNAKE_CASE" => Ok(
+                            SerdeFieldRenameCaseConvention::ScreamingSnakeCase,
+                        ),
+                        "camelCase" => {
+                            Ok(SerdeFieldRenameCaseConvention::CamelCase)
+                        }
+                        rename_strategy => Err(syn::Error::new(
+                            attr.span(),
+                            format!(
+                                "Unsupported serde field rename strategy {}",
+                                rename_strategy
+                            ),
+                        )),
+                    }
+                }
 
-pub fn get_struct_field_rename_strategy(
-    input: &syn::DeriveInput,
-) -> syn::Result<SerdeFieldRenameStrategy> {
-    let mut rv = Ok(SerdeFieldRenameStrategy::FieldSpecific);
-
-    for attr in &input.attrs {
-        if !attr.path().is_ident("serde") || attr.path().segments.len() != 1 {
-            continue;
+                Ok(())
+            })
+            .unwrap();
         }
 
-        attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("rename_all") {
-                let v = meta.value()?;
-                let t: syn::LitStr = v.parse()?;
-                rv = match t.value().as_str() {
-                    "PascalCase" => Ok(SerdeFieldRenameStrategy::PascalCase),
-                    "SCREAMING_SNAKE_CASE" => {
-                        Ok(SerdeFieldRenameStrategy::ScreamingSnakeCase)
-                    }
-                    "camelCase" => Ok(SerdeFieldRenameStrategy::CamelCase),
-                    x => Err(syn::Error::new(
-                        attr.span(),
-                        format!("Unknown sede field rename strategy for {}", x),
-                    )),
-                }
-            }
+        rv
+    }?;
 
-            Ok(())
-        })
-        .unwrap();
-    }
+    let fields = match &input.data {
+        Data::Struct(DataStruct {
+            fields: Fields::Named(fields),
+            ..
+        }) => &fields.named,
+        _ => {
+            return Err(syn::Error::new(
+                input.span(),
+                "Expected a named struct at this point.",
+            ))
+        }
+    };
 
-    rv
-}
-
-pub fn get_serializers(
-    fields: &Punctuated<syn::Field, Comma>,
-) -> Vec<TokenStream> {
     fields
         .iter()
-        .map(|field| {
-            let mut serialize_with: std::option::Option<String> = None;
-
-            for attr in &field.attrs {
-                if attr.path().is_ident("serde")
-                    && attr.path().segments.len() == 1
-                {
-                    _ = attr.parse_nested_meta(|meta| {
-                        if meta.path.is_ident("serialize_with") {
-                            let v = meta.value()?;
-                            let t: syn::LitStr = v.parse()?;
-                            serialize_with = Some(t.value().to_string());
-                        } else if meta.path.is_ident("with") {
-                            let v = meta.value()?;
-                            let t: syn::LitStr = v.parse()?;
-                            serialize_with = Some(format!(
-                                "{}::serialize",
-                                t.value().as_str()
-                            ));
-                        }
-
-                        Ok(())
-                    });
-                }
-            }
-
-            if let Some(f) = serialize_with {
-                let path = syn::parse_str::<syn::Path>(&f).unwrap();
-                quote! {
-                    {
-                        |v| #path(v, bson::Serializer::new())
-                    }
-                }
-            } else {
-                quote! {
-                    {
-                        bson::to_bson
-                    }
-                }
-            }
-        })
+        .map(|field| process_field(field, rename_covention))
         .collect()
 }
 
-pub fn get_underlying_types(
-    fields: &Punctuated<syn::Field, Comma>,
-) -> Vec<syn::Type> {
-    fields
-        .iter()
-        .zip(get_serialize_with_paths(fields))
-        .map(|(field, serialize_fn)| match serialize_fn {
+fn process_field(
+    field: &syn::Field,
+    struct_rename_convention: SerdeFieldRenameCaseConvention,
+) -> syn::Result<FieldInfo> {
+    let field_ident = field.ident.clone().unwrap();
+    let field_ty = field.ty.clone();
+
+    let serde_attributes = extract_serde_attributes_for_field(field);
+
+    let underlying_field_name = {
+        let ident = field.ident.clone().unwrap();
+
+        let mut underlying_name = match struct_rename_convention {
+            SerdeFieldRenameCaseConvention::PascalCase => {
+                ident.to_string().to_case(Case::Pascal)
+            }
+            SerdeFieldRenameCaseConvention::ScreamingSnakeCase => {
+                ident.to_string().to_case(Case::ScreamingSnake)
+            }
+            SerdeFieldRenameCaseConvention::CamelCase => {
+                ident.to_string().to_case(Case::Camel)
+            }
+            SerdeFieldRenameCaseConvention::FieldSpecific => ident.to_string(),
+        };
+
+        for attr in &serde_attributes {
+            let AttributePayload::KeyValue { key, value } = attr else {
+                continue;
+            };
+
+            if key == "rename" {
+                match value {
+                    Lit::Str(lit_str) => underlying_name = lit_str.value(),
+                    _ => panic!("Expected string value in rename"),
+                };
+            }
+        }
+
+        underlying_name
+    };
+
+    let serialize_with = {
+        let mut serialize_with: std::option::Option<String> = None;
+
+        for attr in &serde_attributes {
+            let AttributePayload::KeyValue { key, value } = attr else {
+                continue;
+            };
+
+            if key == "serialize_with" {
+                match value {
+                    Lit::Str(lit_str) => serialize_with = Some(lit_str.value()),
+                    _ => panic!("Expected string value in rename"),
+                };
+            } else if key == "with" {
+                match value {
+                    Lit::Str(lit_str) => {
+                        serialize_with =
+                            Some(format!("{}::serialize", lit_str.value()))
+                    }
+                    _ => panic!("Expected string value in rename"),
+                };
+            }
+        }
+
+        serialize_with
+    };
+
+    let underlying_ty = {
+        match &serialize_with {
             None => field.ty.clone(),
             Some(serialize_with) => match serialize_with.as_str() {
-                "bson::serde_helpers::chrono_datetime_as_bson_datetime" => {
+                "bson::serde_helpers::chrono_datetime_as_bson_datetime::serialize" => {
                     syn::parse_str::<syn::Type>("bson::DateTime").unwrap()
                 }
                 _ => syn::parse_str::<syn::Type>(
@@ -163,40 +148,113 @@ pub fn get_underlying_types(
                 )
                 .unwrap(),
             },
-        })
-        .collect()
+        }
+    };
+
+    let associated_serializer = {
+        if let Some(f) = serialize_with {
+            let path = syn::parse_str::<syn::Path>(&f).unwrap();
+            Some(quote! {
+                {
+                    |v| #path(v, bson::Serializer::new())
+                }
+            })
+        } else {
+            None
+        }
+    };
+
+    Ok(FieldInfo::new(
+        field_ident,
+        field_ty.clone(),
+        underlying_field_name,
+        underlying_ty,
+        false,
+        associated_serializer,
+    ))
 }
 
-pub fn get_serialize_with_paths(
-    fields: &Punctuated<syn::Field, Comma>,
-) -> Vec<Option<String>> {
-    fields
-        .iter()
-        .map(|field| {
-            let mut serialize_with: std::option::Option<String> = None;
+fn extract_serde_attributes_for_field(
+    field: &syn::Field,
+) -> Vec<AttributePayload> {
+    let mut attributes = vec![];
+    for attr in &field.attrs {
+        attributes.append(&mut parse_serde_attrs(attr).unwrap());
+    }
 
-            for attr in &field.attrs {
-                if attr.path().is_ident("serde")
-                    && attr.path().segments.len() == 1
-                {
-                    _ = attr.parse_nested_meta(|meta| {
-                        if meta.path.is_ident("serialize_with") {
-                            let v = meta.value()?;
-                            let t: syn::LitStr = v.parse()?;
-                            serialize_with = Some(t.value().to_string());
-                        } else if meta.path.is_ident("with") {
-                            let v = meta.value()?;
-                            let t: syn::LitStr = v.parse()?;
-                            serialize_with =
-                                Some(t.value().as_str().to_string());
-                        }
+    attributes
+}
 
-                        Ok(())
-                    });
+#[derive(Clone)]
+enum AttributePayload {
+    #[allow(dead_code)]
+    Flag(String),
+    KeyValue {
+        key: String,
+        value: Lit,
+    },
+    #[allow(dead_code)]
+    Nested {
+        key: String,
+        value: Vec<Self>,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum SerdeFieldRenameCaseConvention {
+    CamelCase,
+    FieldSpecific,
+    PascalCase,
+    ScreamingSnakeCase,
+}
+
+fn parse_serde_attrs(attr: &Attribute) -> syn::Result<Vec<AttributePayload>> {
+    let mut results = Vec::new();
+
+    let nested =
+        attr.parse_args_with(Punctuated::<Meta, Comma>::parse_terminated)?;
+
+    for nested_meta in nested {
+        process_meta(&nested_meta, &mut results);
+    }
+
+    Ok(results)
+}
+
+fn process_meta(meta: &Meta, all_attributes: &mut Vec<AttributePayload>) {
+    match meta {
+        Meta::NameValue(name_value) => {
+            let key = name_value
+                .path
+                .get_ident()
+                .expect("Expected a name in name-value pair.")
+                .to_string();
+
+            let value = match &name_value.value {
+                Expr::Lit(lit_str) => lit_str.lit.clone(),
+                _ => {
+                    panic!("Expected a literal value in name-value pair")
                 }
+            };
+
+            all_attributes.push(AttributePayload::KeyValue { key, value });
+        }
+        Meta::Path(path) => all_attributes.push(AttributePayload::Flag(
+            path.get_ident().expect("Expected single ident").to_string(),
+        )),
+        Meta::List(list) => {
+            let nested = list
+                .parse_args_with(Punctuated::<Meta, Comma>::parse_terminated)
+                .unwrap();
+
+            let key = meta.path().get_ident().unwrap().to_string();
+            let mut v = Vec::new();
+
+            for meta in &nested {
+                process_meta(meta, &mut v);
             }
 
-            serialize_with
-        })
-        .collect()
+            all_attributes.push(AttributePayload::Nested { key, value: v });
+        }
+    }
 }

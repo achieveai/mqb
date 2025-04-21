@@ -1,6 +1,11 @@
 # MQB
 
 MQB is a Rust library for constructing MongoDB filters and updates in a type-safe manner.
+It consists of:
+- A derive macro (`KeyPathable`), which provides a way to reference fields (and nested fields) of a struct.
+- Type-Safe Query Builders for filters and updates, which is used to construct the query, given a keypath and the corresponding filter/update on the corresponding type.
+
+This library takes inspiration from [MongoDB C# Driver](https://github.com/mongodb/mongo-csharp-driver)'s Builders, so any similarities may not be a coincidence.
 
 ## Usage
 
@@ -50,9 +55,9 @@ let _ = collection
 
 ## Additional Details
 
-### Serde Integration
+### Serde Attributes
 
-MQB respects all serde attributes:
+MQB respects serde attributes:
 
 - `rename_all` and `rename` attributes for field name transformations
 ```rust
@@ -71,6 +76,8 @@ FilterBuilder::new()
     }
 }
 ``` 
+
+- Full serde support is underway.
 
 ### Type Safety
 
