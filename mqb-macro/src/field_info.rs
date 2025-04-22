@@ -10,5 +10,6 @@ pub struct FieldInfo {
     underlying_field_name: String,
     underlying_ty: Type,
     skip: bool,
+    flatten: bool,
     associated_serializer: Option<TokenStream>,
 }

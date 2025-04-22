@@ -6,18 +6,6 @@ use mqb_macro::KeyPathable;
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
-#[test]
-/// ```rust,compile_fail
-/// let value = "a".to_string();
-/// let borrow = &value;
-/// //let borrow_mut = &mut value; // commented out, so it should compile
-/// println!("{borrow}");
-/// ```
-fn test_compile_error() {
-    // This function is expected to cause a compile error
-    // super::new_invalid_struct();
-}
-
 #[derive(Serialize, Deserialize, KeyPathable)]
 #[serde(rename_all = "PascalCase")]
 pub struct Person {
@@ -41,6 +29,9 @@ pub struct Person {
     #[allow(dead_code)]
     #[serde(skip)]
     pub random: i32,
+
+    #[serde(flatten)]
+    pub other_details: OtherDetails,
 }
 
 #[derive(Serialize, Deserialize, KeyPathable)]
@@ -56,4 +47,11 @@ pub struct Address {
 pub enum AddressKind {
     Home = 0,
     Work = 1,
+}
+
+#[derive(Serialize, Deserialize, KeyPathable)]
+#[serde(rename_all = "PascalCase")]
+pub struct OtherDetails {
+    phone: String,
+    nationality: String,
 }

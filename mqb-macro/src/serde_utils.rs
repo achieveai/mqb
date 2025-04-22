@@ -173,12 +173,22 @@ fn process_field(
         skip
     };
 
+    let flatten = {
+        let mut flatten = false;
+        for attr in &serde_attributes {
+            flatten |= matches!(attr, AttributePayload::Flag(flag) if flag == "flatten");
+        }
+
+        flatten
+    };
+
     Ok(FieldInfo::new(
         field_ident,
         field_ty.clone(),
         underlying_field_name,
         underlying_ty,
         skip,
+        flatten,
         associated_serializer,
     ))
 }

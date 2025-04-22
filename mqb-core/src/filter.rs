@@ -1,4 +1,4 @@
-use crate::kp::KeyPathNonInitialNodeLike;
+use crate::kp::KeyPathNodeLike;
 
 #[derive(Default)]
 pub struct FilterBuilder<T> {
@@ -28,49 +28,49 @@ impl<T> FilterBuilder<T> {
 impl<T> FilterBuilder<T> {
     pub fn eq<KP, V: PartialEq>(self, kp: KP, value: V) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         self.op(kp, value, "$eq")
     }
 
     pub fn ne<KP, V: PartialEq>(self, kp: KP, value: V) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         self.op(kp, value, "$ne")
     }
 
     pub fn gt<KP, V: PartialOrd>(self, kp: KP, value: V) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         self.op(kp, value, "$gt")
     }
 
     pub fn gte<KP, V: PartialOrd>(self, kp: KP, value: V) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         self.op(kp, value, "$gte")
     }
 
     pub fn lt<KP, V: PartialOrd>(self, kp: KP, value: V) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         self.op(kp, value, "$lt")
     }
 
     pub fn lte<KP, V: PartialOrd>(self, kp: KP, value: V) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         self.op(kp, value, "$lte")
     }
 
     pub fn exists<const EXISTS: bool, KP, V>(mut self, kp: KP) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = Option<V>>,
+        KP: KeyPathNodeLike<Origin = T, Current = Option<V>>,
     {
         let keypath = crate::kp::render(&kp);
 
@@ -86,7 +86,7 @@ impl<T> FilterBuilder<T> {
 
     pub fn r#in<KP, V>(mut self, kp: KP, values: Vec<V>) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         let serializer = kp.serializer();
 
@@ -118,7 +118,7 @@ impl<T> FilterBuilder<T> {
 impl<T> FilterBuilder<T> {
     fn op<KP, V>(mut self, kp: KP, value: V, op: &'static str) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         let serializer = kp.serializer();
 

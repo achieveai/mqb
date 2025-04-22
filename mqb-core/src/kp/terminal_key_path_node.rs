@@ -1,15 +1,13 @@
 use std::marker::PhantomData;
 
-use super::{
-    KeyPathNodeLike, KeyPathNonInitialNodeLike, KeyPathable, SerializeFn,
-};
+use super::{KeyPathNodeLike, KeyPathable, SerializeFn};
 
 pub struct TerminalKeyPathNode<Parent, T, UnderlyingType = T>
 where
     Parent: KeyPathNodeLike,
 {
     key: &'static str,
-    parent: Parent,
+    parent: Option<Parent>,
     serializer: SerializeFn<T>,
     marker: PhantomData<UnderlyingType>,
 }
@@ -32,26 +30,14 @@ impl<Parent: KeyPathNodeLike, T, UnderlyingType> KeyPathNodeLike
 {
     type Origin = Parent::Origin;
     type Current = T;
-
-    fn render_path(&self) -> String {
-        if Parent::IS_ROOT {
-            self.key.to_owned()
-        } else {
-            format!("{}.{}", self.parent.render_path(), self.key)
-        }
-    }
-}
-
-impl<Parent: KeyPathNodeLike, T, UnderlyingType> KeyPathNonInitialNodeLike
-    for TerminalKeyPathNode<Parent, T, UnderlyingType>
-{
     type ParentNodeTy = Parent;
     type UnderlyingType = UnderlyingType;
 
     fn instance(
         key: &'static str,
         serializer: SerializeFn<Self::Current>,
-        parent: Self::ParentNodeTy,
+        _flatten: bool,
+        parent: Option<Self::ParentNodeTy>,
     ) -> Self {
         TerminalKeyPathNode {
             key,
@@ -65,8 +51,12 @@ impl<Parent: KeyPathNodeLike, T, UnderlyingType> KeyPathNonInitialNodeLike
         self.key.to_owned()
     }
 
-    fn parent(&self) -> &Self::ParentNodeTy {
-        &self.parent
+    fn parent(&self) -> Option<&Self::ParentNodeTy> {
+        self.parent.as_ref()
+    }
+
+    fn flatten(&self) -> bool {
+        false
     }
 
     fn serializer(&self) -> SerializeFn<Self::Current> {

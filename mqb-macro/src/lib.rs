@@ -39,6 +39,9 @@ fn expand_derive_keypathable(input: DeriveInput) -> TokenStream {
     let field_name: Vec<_> =
         field_infos.iter().map(|fi| fi.field_ident()).collect();
 
+    let field_flatten: Vec<_> =
+        field_infos.iter().map(|fi| *fi.flatten()).collect();
+
     let underlying_field_name: Vec<_> = field_infos
         .iter()
         .map(|fi| fi.underlying_field_name().clone())
@@ -74,8 +77,9 @@ fn expand_derive_keypathable(input: DeriveInput) -> TokenStream {
     quote! {
         pub struct #key_path_node_name<Parent, UnderlyingType = #struct_name> where Parent: mqb_core::kp::KeyPathNodeLike {
             key: &'static str,
-            parent: Parent,
+            parent: Option<Parent>,
             serializer: mqb_core::kp::SerializeFn<#struct_name>,
+            flatten: bool,
             marker: std::marker::PhantomData<UnderlyingType>,
         }
 
@@ -85,34 +89,28 @@ fn expand_derive_keypathable(input: DeriveInput) -> TokenStream {
                     key: self.key,
                     parent: self.parent.clone(),
                     serializer: self.serializer,
+                    flatten: self.flatten,
                     marker: std::marker::PhantomData,
                 }
             }
         }
 
-        impl<Parent: mqb_core::kp::KeyPathNodeLike, UnderlyingType> mqb_core::kp::KeyPathNodeLike for #key_path_node_name<Parent, UnderlyingType> {
+        impl<Parent: mqb_core::kp::KeyPathNodeLike, UnderlyingType> mqb_core::kp::KeyPathNodeLike  for #key_path_node_name<Parent, UnderlyingType> {
             type Origin = Parent::Origin;
             type Current = #struct_name;
-
-            fn render_path(&self) -> String {
-                if Parent::IS_ROOT {
-                    self.key.to_owned()
-                } else {
-                    format!("{}.{}", self.parent.render_path(), self.key)
-                }
-            }
-        }
-
-        impl<Parent: mqb_core::kp::KeyPathNodeLike, UnderlyingType> mqb_core::kp::KeyPathNonInitialNodeLike for #key_path_node_name<Parent, UnderlyingType> {
-
             type ParentNodeTy = Parent;
             type UnderlyingType = UnderlyingType;
 
-            fn instance(key: &'static str, serializer: mqb_core::kp::SerializeFn<Self::Current>, parent: Self::ParentNodeTy) -> Self {
+            fn instance(
+                key: &'static str,
+                serializer: mqb_core::kp::SerializeFn<Self::Current>,
+                flatten: bool,
+                parent: Option<Self::ParentNodeTy>) -> Self {
                 #key_path_node_name {
                     key,
                     parent,
                     serializer,
+                    flatten,
                     marker: std::marker::PhantomData,
                 }
             }
@@ -121,8 +119,12 @@ fn expand_derive_keypathable(input: DeriveInput) -> TokenStream {
                 self.key.to_owned()
             }
 
-            fn parent(&self) -> &Self::ParentNodeTy {
-                &self.parent
+            fn parent(&self) -> Option<&Self::ParentNodeTy> {
+                self.parent.as_ref()
+            }
+
+            fn flatten(&self) -> bool {
+                self.flatten
             }
 
             fn serializer(&self) -> mqb_core::kp::SerializeFn<Self::Current> {
@@ -135,28 +137,45 @@ fn expand_derive_keypathable(input: DeriveInput) -> TokenStream {
         }
 
         #[derive(Copy, Clone)]
-        pub struct #key_path_root_node_name {
-        }
+        pub struct #key_path_root_node_name;
 
         impl mqb_core::kp::KeyPathNodeLike for #key_path_root_node_name {
             type Origin = #struct_name;
             type Current = #struct_name;
 
-            const IS_ROOT: bool = true;
+            type ParentNodeTy = #key_path_root_node_name;
+            type UnderlyingType = #struct_name;
 
-            fn render_path(&self) -> String {
-                "".to_owned()
+            fn instance(
+                _key: &'static str,
+                _serializer: mqb_core::kp::SerializeFn<Self::Current>,
+                _flatten: bool,
+                _parent: Option<Self::ParentNodeTy>) -> Self {
+                unimplemented!()
             }
-        }
 
-        impl mqb_core::kp::KeyPathInitialNodeLike for #key_path_root_node_name {
+            fn key(&self) -> String {
+                unimplemented!()
+            }
+
+            fn parent(&self) -> Option<&Self::ParentNodeTy> {
+                unimplemented!()
+            }
+
+            fn flatten(&self) -> bool {
+                unimplemented!()
+            }
+
+            fn serializer(&self) -> mqb_core::kp::SerializeFn<Self::Current> {
+                unimplemented!()
+            }
         }
 
         impl mqb_core::kp::KeyPathableAsRoot for #struct_name {
             type RootKeyPathNode = #key_path_root_node_name;
 
             fn kp() -> #key_path_root_node_name {
-                #key_path_root_node_name {}
+                #key_path_root_node_name
             }
         }
 
@@ -164,7 +183,7 @@ fn expand_derive_keypathable(input: DeriveInput) -> TokenStream {
             #(
                 pub fn #field_name(self) -> <#field_type as mqb_core::kp::KeyPathable>::KeyPathNode<Self, #field_underlying_type> {
                     use mqb_core::kp::*;
-                    <#field_type as mqb_core::kp::KeyPathable>::KeyPathNode::<Self, #field_underlying_type>::instance(#underlying_field_name, #field_serializer, self)
+                    <#field_type as mqb_core::kp::KeyPathable>::KeyPathNode::<Self, #field_underlying_type>::instance(#underlying_field_name, #field_serializer, #field_flatten, Some(self))
                 }
             )*
         }
@@ -173,7 +192,7 @@ fn expand_derive_keypathable(input: DeriveInput) -> TokenStream {
             #(
                 pub fn #field_name(self) -> <#field_type as mqb_core::kp::KeyPathable>::KeyPathNode<Self, #field_underlying_type> {
                     use mqb_core::kp::*;
-                    <#field_type as mqb_core::kp::KeyPathable>::KeyPathNode::<Self, #field_underlying_type>::instance(#underlying_field_name, #field_serializer, self)
+                    <#field_type as mqb_core::kp::KeyPathable>::KeyPathNode::<Self, #field_underlying_type>::instance(#underlying_field_name, #field_serializer, #field_flatten, None)
                 }
             )*
         }

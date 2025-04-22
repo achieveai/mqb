@@ -39,7 +39,7 @@ fn eq_test() {
 fn neq_test() {
     let oid = ObjectId::new();
 
-    let filter = mqb_core::FilterBuilder::<Person>::new()
+    let filter = mqb_core::FilterBuilder::new()
         .ne(Person::kp().id(), oid)
         .try_build()
         .unwrap();
@@ -369,6 +369,29 @@ fn all_field_types_combined_test() {
             },
             "Nickname": {
                 "$exists": true
+            }
+        }
+    );
+}
+
+#[test]
+fn flatten_test() {
+    let kp = Person::kp();
+
+    let filter = mqb_core::FilterBuilder::new()
+        .eq(kp.other_details().phone(), "xxx".to_string())
+        .eq(kp.other_details().nationality(), "yyy".to_string())
+        .try_build()
+        .unwrap();
+
+    assert_eq!(
+        filter,
+        doc! {
+            "Phone": {
+                "$eq": "xxx",
+            },
+            "Nationality": {
+                "$eq": "yyy",
             }
         }
     );
