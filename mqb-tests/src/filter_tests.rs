@@ -375,7 +375,7 @@ fn all_field_types_combined_test() {
 }
 
 #[test]
-fn flatten_test() {
+fn test_filter_on_flatten_subfields() {
     let kp = Person::kp();
 
     let filter = mqb_core::FilterBuilder::new()

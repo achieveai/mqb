@@ -52,6 +52,6 @@ pub enum AddressKind {
 #[derive(Serialize, Deserialize, KeyPathable)]
 #[serde(rename_all = "PascalCase")]
 pub struct OtherDetails {
-    phone: String,
-    nationality: String,
+    pub phone: String,
+    pub nationality: String,
 }

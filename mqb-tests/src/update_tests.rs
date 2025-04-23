@@ -189,3 +189,46 @@ fn test_all_operations_combined() {
 
     assert_eq!(update, expected);
 }
+
+#[test]
+fn test_update_flatten_field() {
+    let update = mqb_core::UpdateBuilder::new()
+        .set(
+            Person::kp().other_details(),
+            OtherDetails {
+                nationality: "xxx".to_owned(),
+                phone: "yyy".to_owned(),
+            },
+        )
+        .try_build()
+        .unwrap();
+
+    assert_eq!(
+        update,
+        doc! {
+            "$set": {
+                "OtherDetails": {
+                    "Nationality": "xxx",
+                    "Phone": "yyy",
+                }
+            }
+        }
+    );
+}
+
+#[test]
+fn test_update_flatten_subfield() {
+    let update = mqb_core::UpdateBuilder::new()
+        .set(Person::kp().other_details().phone(), "xxx".to_owned())
+        .try_build()
+        .unwrap();
+
+    assert_eq!(
+        update,
+        doc! {
+            "$set": {
+                "Phone": "xxx"
+            }
+        }
+    );
+}

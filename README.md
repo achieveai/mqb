@@ -77,7 +77,13 @@ FilterBuilder::new()
 }
 ``` 
 
-- Full serde support is underway.
+- List of attributes supported:
+    - rename, rename_all
+    - with, serialize_with
+    - flatten
+    - skip, skip_serializing
+
+- While the above list should cover majority of use cases, we're working on supporting the remaining attributes.
 
 ### Type Safety
 

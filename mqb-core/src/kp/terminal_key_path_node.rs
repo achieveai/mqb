@@ -8,6 +8,7 @@ where
 {
     key: &'static str,
     parent: Option<Parent>,
+    flatten: bool,
     serializer: SerializeFn<T>,
     marker: PhantomData<UnderlyingType>,
 }
@@ -19,6 +20,7 @@ impl<Parent: KeyPathNodeLike, T, UnderlyingType> Clone
         Self {
             key: self.key,
             parent: self.parent.clone(),
+            flatten: self.flatten,
             serializer: self.serializer,
             marker: self.marker,
         }
@@ -36,12 +38,13 @@ impl<Parent: KeyPathNodeLike, T, UnderlyingType> KeyPathNodeLike
     fn instance(
         key: &'static str,
         serializer: SerializeFn<Self::Current>,
-        _flatten: bool,
+        flatten: bool,
         parent: Option<Self::ParentNodeTy>,
     ) -> Self {
         TerminalKeyPathNode {
             key,
             parent,
+            flatten,
             serializer,
             marker: PhantomData,
         }
@@ -56,7 +59,7 @@ impl<Parent: KeyPathNodeLike, T, UnderlyingType> KeyPathNodeLike
     }
 
     fn flatten(&self) -> bool {
-        false
+        self.flatten
     }
 
     fn serializer(&self) -> SerializeFn<Self::Current> {

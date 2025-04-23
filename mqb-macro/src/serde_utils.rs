@@ -31,11 +31,11 @@ pub fn get_field_infos(input: &DeriveInput) -> syn::Result<Vec<FieldInfo>> {
                         "camelCase" => {
                             Ok(SerdeFieldRenameCaseConvention::CamelCase)
                         }
-                        rename_strategy => Err(syn::Error::new(
+                        rename_convention => Err(syn::Error::new(
                             attr.span(),
                             format!(
-                                "Unsupported serde field rename strategy {}",
-                                rename_strategy
+                                "Unsupported serde field rename convention {}",
+                                rename_convention
                             ),
                         )),
                     }

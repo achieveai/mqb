@@ -36,29 +36,29 @@ pub trait KeyPathNodeLike: Clone {
     fn parent(&self) -> Option<&Self::ParentNodeTy>;
     fn flatten(&self) -> bool;
     fn serializer(&self) -> SerializeFn<Self::Current>;
-
-    fn render_path(&self) -> String {
-        if self.flatten() {
-            self.parent()
-                .map(|parent| parent.render_path())
-                .unwrap_or_default()
-        } else {
-            self.parent()
-                .map(|parent| {
-                    let parent_path = parent.render_path();
-                    if parent_path.is_empty() {
-                        self.key()
-                    } else {
-                        format!("{}.{}", parent_path, self.key())
-                    }
-                })
-                .unwrap_or(self.key())
-        }
-    }
-}
-
-pub fn render<KP: KeyPathNodeLike>(node: &KP) -> String {
-    node.render_path()
 }
 
 pub struct UnknownUnderlyingType;
+
+pub fn render<KP: KeyPathNodeLike>(node: &KP) -> String {
+    render_path(node, true)
+}
+
+fn render_path<KP: KeyPathNodeLike>(node: &KP, is_leaf: bool) -> String {
+    if node.flatten() && !is_leaf {
+        node.parent()
+            .map(|parent| render_path(parent, false))
+            .unwrap_or_default()
+    } else {
+        node.parent()
+            .map(|parent| {
+                let parent_path = render_path(parent, false);
+                if parent_path.is_empty() {
+                    node.key()
+                } else {
+                    format!("{}.{}", parent_path, node.key())
+                }
+            })
+            .unwrap_or(node.key())
+    }
+}
