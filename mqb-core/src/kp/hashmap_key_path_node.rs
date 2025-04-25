@@ -6,7 +6,7 @@ pub struct HashMapKeyPathNode<Parent: KeyPathNodeLike, V, UnderlyingType> {
     key: &'static str,
     parent: Option<Parent>,
     serializer: SerializeFn<HashMap<String, V>>,
-    marker: std::marker::PhantomData<UnderlyingType>,
+    marker: PhantomData<UnderlyingType>,
 }
 
 impl<Parent: KeyPathNodeLike, V, UnderlyingType> Clone
@@ -22,7 +22,7 @@ impl<Parent: KeyPathNodeLike, V, UnderlyingType> Clone
     }
 }
 
-pub struct HMKeyKeyPathNode<Parent: KeyPathNodeLike, V> {
+pub struct HashMapValueKeyPathNode<Parent: KeyPathNodeLike, V> {
     key: String,
     parent: Option<Parent>,
     marker: PhantomData<V>,
@@ -31,8 +31,8 @@ pub struct HMKeyKeyPathNode<Parent: KeyPathNodeLike, V> {
 impl<Parent: KeyPathNodeLike, V>
     HashMapKeyPathNode<Parent, V, HashMap<String, V>>
 {
-    pub fn key(self, key: String) -> HMKeyKeyPathNode<Self, V> {
-        HMKeyKeyPathNode {
+    pub fn key(self, key: String) -> HashMapValueKeyPathNode<Self, V> {
+        HashMapValueKeyPathNode {
             key,
             parent: Some(self.clone()),
             marker: PhantomData,
@@ -51,7 +51,7 @@ impl<Parent: KeyPathNodeLike, V, UnderlyingType> KeyPathNodeLike
     type Origin = Parent::Origin;
     type Current = HashMap<String, V>;
     type ParentNodeTy = Parent;
-    type UnderlyingType = HashMap<String, V>;
+    type UnderlyingType = UnderlyingType;
 
     fn instance(
         key: &'static str,
@@ -84,7 +84,8 @@ impl<Parent: KeyPathNodeLike, V, UnderlyingType> KeyPathNodeLike
     }
 }
 
-impl<Parent: KeyPathNodeLike, V> KeyPathNodeLike for HMKeyKeyPathNode<Parent, V>
+impl<Parent: KeyPathNodeLike, V> KeyPathNodeLike
+    for HashMapValueKeyPathNode<Parent, V>
 where
     V: serde::Serialize,
 {
@@ -120,7 +121,7 @@ where
     }
 }
 
-impl<Parent: KeyPathNodeLike, V> Clone for HMKeyKeyPathNode<Parent, V> {
+impl<Parent: KeyPathNodeLike, V> Clone for HashMapValueKeyPathNode<Parent, V> {
     fn clone(&self) -> Self {
         Self {
             key: self.key.clone(),

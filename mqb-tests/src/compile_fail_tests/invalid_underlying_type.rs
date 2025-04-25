@@ -31,7 +31,6 @@ pub mod chrono_dt_utc_as_dummy_string {
         Ok(Utc::now())
     }
 
-    /// Serializes an ObjectId as a hex string.
     pub fn serialize<S: Serializer>(
         val: &DateTime<Utc>,
         serializer: S,
@@ -39,4 +38,3 @@ pub mod chrono_dt_utc_as_dummy_string {
         val.to_string().serialize(serializer)
     }
 }
-
