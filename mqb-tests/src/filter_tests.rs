@@ -1,43 +1,8 @@
 use bson::{doc, oid::ObjectId};
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use mqb_core::kp::KeyPathableAsRoot;
-use mqb_macro::KeyPathable;
-use serde::{Deserialize, Serialize};
-use serde_repr::{Deserialize_repr, Serialize_repr};
 
-#[derive(Serialize, Deserialize, KeyPathable)]
-#[serde(rename_all = "PascalCase")]
-pub struct Person {
-    #[serde(rename = "_id")]
-    id: ObjectId,
-
-    #[serde(with = "crate::object_id_as_hex_string")]
-    profile_id: ObjectId,
-
-    #[serde(with = "bson::serde_helpers::chrono_datetime_as_bson_datetime")]
-    pub time: DateTime<Utc>,
-
-    pub age: i32,
-
-    pub address: Address,
-
-    pub nickname: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, KeyPathable)]
-#[serde(rename_all = "PascalCase")]
-pub struct Address {
-    city: String,
-    street: String,
-    kind: AddressKind,
-}
-
-#[derive(Serialize_repr, Deserialize_repr, KeyPathable, PartialEq)]
-#[repr(u8)]
-pub enum AddressKind {
-    Home = 0,
-    Work = 1,
-}
+use crate::objects::*;
 
 #[test]
 fn eq_test() {
@@ -74,7 +39,7 @@ fn eq_test() {
 fn neq_test() {
     let oid = ObjectId::new();
 
-    let filter = mqb_core::FilterBuilder::<Person>::new()
+    let filter = mqb_core::FilterBuilder::new()
         .ne(Person::kp().id(), oid)
         .try_build()
         .unwrap();
@@ -404,6 +369,29 @@ fn all_field_types_combined_test() {
             },
             "Nickname": {
                 "$exists": true
+            }
+        }
+    );
+}
+
+#[test]
+fn test_filter_on_flatten_subfields() {
+    let kp = Person::kp();
+
+    let filter = mqb_core::FilterBuilder::new()
+        .eq(kp.other_details().phone(), "xxx".to_string())
+        .eq(kp.other_details().nationality(), "yyy".to_string())
+        .try_build()
+        .unwrap();
+
+    assert_eq!(
+        filter,
+        doc! {
+            "Phone": {
+                "$eq": "xxx",
+            },
+            "Nationality": {
+                "$eq": "yyy",
             }
         }
     );

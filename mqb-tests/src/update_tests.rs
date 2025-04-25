@@ -1,27 +1,8 @@
-use std::collections::HashMap;
-
 use bson::{doc, oid::ObjectId};
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use mqb_core::{kp::KeyPathableAsRoot, UpdateBuilder};
-use mqb_macro::KeyPathable;
-use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, KeyPathable)]
-#[serde(rename_all = "PascalCase")]
-pub struct Person {
-    #[serde(rename = "_id")]
-    id: ObjectId,
-
-    #[serde(with = "crate::object_id_as_hex_string")]
-    profile_id: ObjectId,
-
-    #[serde(with = "bson::serde_helpers::chrono_datetime_as_bson_datetime")]
-    pub time: DateTime<Utc>,
-
-    pub age: i32,
-
-    pub attempts: HashMap<String, Vec<i32>>,
-}
+use crate::objects::*;
 
 #[test]
 fn basic_update_test() {
@@ -207,4 +188,47 @@ fn test_all_operations_combined() {
     };
 
     assert_eq!(update, expected);
+}
+
+#[test]
+fn test_update_flatten_field() {
+    let update = mqb_core::UpdateBuilder::new()
+        .set(
+            Person::kp().other_details(),
+            OtherDetails {
+                nationality: "xxx".to_owned(),
+                phone: "yyy".to_owned(),
+            },
+        )
+        .try_build()
+        .unwrap();
+
+    assert_eq!(
+        update,
+        doc! {
+            "$set": {
+                "OtherDetails": {
+                    "Nationality": "xxx",
+                    "Phone": "yyy",
+                }
+            }
+        }
+    );
+}
+
+#[test]
+fn test_update_flatten_subfield() {
+    let update = mqb_core::UpdateBuilder::new()
+        .set(Person::kp().other_details().phone(), "xxx".to_owned())
+        .try_build()
+        .unwrap();
+
+    assert_eq!(
+        update,
+        doc! {
+            "$set": {
+                "Phone": "xxx"
+            }
+        }
+    );
 }

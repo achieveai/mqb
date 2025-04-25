@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use crate::kp::KeyPathNonInitialNodeLike;
+use crate::kp::KeyPathNodeLike;
 use bson::doc;
 use num_traits::PrimInt;
 use serde::Serialize;
@@ -33,7 +33,7 @@ impl<T> UpdateBuilder<T> {
 impl<T> UpdateBuilder<T> {
     pub fn set<KP, V>(mut self, kp: KP, value: impl Into<V>) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         let serializer = kp.serializer();
 
@@ -59,7 +59,7 @@ impl<T> UpdateBuilder<T> {
 
     pub fn set_on_insert<KP, V>(mut self, kp: KP, value: impl Into<V>) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = V>,
+        KP: KeyPathNodeLike<Origin = T, Current = V>,
     {
         let serializer = kp.serializer();
 
@@ -86,7 +86,7 @@ impl<T> UpdateBuilder<T> {
 
     pub fn push<KP, V>(mut self, kp: KP, value: impl Into<V>) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current = Vec<V>>,
+        KP: KeyPathNodeLike<Origin = T, Current = Vec<V>>,
         V: Serialize,
     {
         let path = crate::kp::render(&kp);
@@ -122,10 +122,7 @@ impl<T> UpdateBuilder<T> {
 
     pub fn current_date<KP>(mut self, kp: KP) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<
-            Origin = T,
-            UnderlyingType = bson::DateTime,
-        >,
+        KP: KeyPathNodeLike<Origin = T, UnderlyingType = bson::DateTime>,
     {
         let path = crate::kp::render(&kp);
 
@@ -142,10 +139,7 @@ impl<T> UpdateBuilder<T> {
 
     pub fn add_to_set<KP, V>(mut self, kp: KP, value: impl Into<V>) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<
-            Origin = T,
-            Current: IntoIterator<Item = V>,
-        >,
+        KP: KeyPathNodeLike<Origin = T, Current: IntoIterator<Item = V>>,
         V: Serialize,
     {
         let path = crate::kp::render(&kp);
@@ -181,7 +175,7 @@ impl<T> UpdateBuilder<T> {
 
     pub fn inc<KP>(mut self, kp: KP, amount: i64) -> Self
     where
-        KP: KeyPathNonInitialNodeLike<Origin = T, Current: PrimInt>,
+        KP: KeyPathNodeLike<Origin = T, Current: PrimInt>,
     {
         let path = crate::kp::render(&kp);
 

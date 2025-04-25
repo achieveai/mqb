@@ -1,14 +1,12 @@
 use std::{collections::HashMap, marker::PhantomData};
 
-use super::{
-    KeyPathNodeLike, KeyPathNonInitialNodeLike, KeyPathable, SerializeFn,
-};
+use super::{KeyPathNodeLike, KeyPathable, SerializeFn};
 
 pub struct HashMapKeyPathNode<Parent: KeyPathNodeLike, V, UnderlyingType> {
     key: &'static str,
-    parent: Parent,
+    parent: Option<Parent>,
     serializer: SerializeFn<HashMap<String, V>>,
-    marker: std::marker::PhantomData<UnderlyingType>,
+    marker: PhantomData<UnderlyingType>,
 }
 
 impl<Parent: KeyPathNodeLike, V, UnderlyingType> Clone
@@ -24,19 +22,19 @@ impl<Parent: KeyPathNodeLike, V, UnderlyingType> Clone
     }
 }
 
-pub struct HMKeyKeyPathNode<Parent: KeyPathNodeLike, V> {
+pub struct HashMapValueKeyPathNode<Parent: KeyPathNodeLike, V> {
     key: String,
-    parent: Parent,
+    parent: Option<Parent>,
     marker: PhantomData<V>,
 }
 
 impl<Parent: KeyPathNodeLike, V>
     HashMapKeyPathNode<Parent, V, HashMap<String, V>>
 {
-    pub fn key(self, key: String) -> HMKeyKeyPathNode<Self, V> {
-        HMKeyKeyPathNode {
+    pub fn key(self, key: String) -> HashMapValueKeyPathNode<Self, V> {
+        HashMapValueKeyPathNode {
             key,
-            parent: self.clone(),
+            parent: Some(self.clone()),
             marker: PhantomData,
         }
     }
@@ -51,28 +49,15 @@ impl<Parent: KeyPathNodeLike, V, UnderlyingType> KeyPathNodeLike
     for HashMapKeyPathNode<Parent, V, UnderlyingType>
 {
     type Origin = Parent::Origin;
-
     type Current = HashMap<String, V>;
-
-    fn render_path(&self) -> String {
-        if Parent::IS_ROOT {
-            self.key.to_owned()
-        } else {
-            format!("{}.{}", self.parent.render_path(), self.key)
-        }
-    }
-}
-
-impl<Parent: KeyPathNodeLike, V, UnderlyingType> KeyPathNonInitialNodeLike
-    for HashMapKeyPathNode<Parent, V, UnderlyingType>
-{
     type ParentNodeTy = Parent;
-    type UnderlyingType = HashMap<String, V>;
+    type UnderlyingType = UnderlyingType;
 
     fn instance(
         key: &'static str,
         serializer: SerializeFn<Self::Current>,
-        parent: Self::ParentNodeTy,
+        _flatten: bool,
+        parent: Option<Self::ParentNodeTy>,
     ) -> Self {
         HashMapKeyPathNode {
             key,
@@ -86,8 +71,12 @@ impl<Parent: KeyPathNodeLike, V, UnderlyingType> KeyPathNonInitialNodeLike
         self.key.to_owned()
     }
 
-    fn parent(&self) -> &Self::ParentNodeTy {
-        &self.parent
+    fn parent(&self) -> Option<&Self::ParentNodeTy> {
+        self.parent.as_ref()
+    }
+
+    fn flatten(&self) -> bool {
+        false
     }
 
     fn serializer(&self) -> SerializeFn<Self::Current> {
@@ -95,30 +84,13 @@ impl<Parent: KeyPathNodeLike, V, UnderlyingType> KeyPathNonInitialNodeLike
     }
 }
 
-impl<Parent: KeyPathNonInitialNodeLike, V> KeyPathNodeLike
-    for HMKeyKeyPathNode<Parent, V>
-{
-    type Origin = Parent::Origin;
-    type Current = V;
-
-    fn render_path(&self) -> String {
-        if Parent::IS_ROOT {
-            self.key.to_owned()
-        } else {
-            format!(
-                "{}.{}",
-                KeyPathNonInitialNodeLike::render_path(&self.parent),
-                self.key
-            )
-        }
-    }
-}
-
-impl<Parent: KeyPathNonInitialNodeLike, V> KeyPathNonInitialNodeLike
-    for HMKeyKeyPathNode<Parent, V>
+impl<Parent: KeyPathNodeLike, V> KeyPathNodeLike
+    for HashMapValueKeyPathNode<Parent, V>
 where
     V: serde::Serialize,
 {
+    type Origin = Parent::Origin;
+    type Current = V;
     type ParentNodeTy = Parent;
 
     type UnderlyingType = V;
@@ -126,7 +98,8 @@ where
     fn instance(
         _key: &'static str,
         _serializer: SerializeFn<Self::Current>,
-        _parent: Self::ParentNodeTy,
+        _flatten: bool,
+        _parent: Option<Self::ParentNodeTy>,
     ) -> Self {
         unimplemented!()
     }
@@ -135,8 +108,12 @@ where
         self.key.to_owned()
     }
 
-    fn parent(&self) -> &Self::ParentNodeTy {
-        &self.parent
+    fn parent(&self) -> Option<&Self::ParentNodeTy> {
+        self.parent.as_ref()
+    }
+
+    fn flatten(&self) -> bool {
+        false
     }
 
     fn serializer(&self) -> SerializeFn<Self::Current> {
@@ -144,9 +121,7 @@ where
     }
 }
 
-impl<Parent: KeyPathNonInitialNodeLike, V> Clone
-    for HMKeyKeyPathNode<Parent, V>
-{
+impl<Parent: KeyPathNodeLike, V> Clone for HashMapValueKeyPathNode<Parent, V> {
     fn clone(&self) -> Self {
         Self {
             key: self.key.clone(),
