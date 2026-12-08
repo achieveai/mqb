@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [ "master" ]
 
+# A newer push to a PR cancels that PR's older run. Pushes group by commit,
+# so a push to the default branch is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
 
